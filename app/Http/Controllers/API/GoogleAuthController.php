@@ -17,9 +17,15 @@ class GoogleAuthController extends Controller
             ? strtoupper($request->query('referral_code'))
             : '';
 
-        // On encode le referral_code directement dans le paramètre "state" d'OAuth
+        $isMobile = $request->query('mobile') === '1';
+
+        // On encode referral_code ET l'indicateur mobile dans "state"
         // au lieu de la session, pour survivre au flux cross-domain redirect -> Google -> callback
-        $state = base64_encode($referralCode);
+        $statePayload = json_encode([
+            'referral' => $referralCode,
+            'mobile' => $isMobile,
+        ]);
+        $state = base64_encode($statePayload);
 
         return Socialite::driver('google')
             ->stateless()
@@ -37,12 +43,14 @@ class GoogleAuthController extends Controller
             return redirect($frontendUrl . '/auth/callback?error=google_failed');
         }
 
-        // Récupération du referral_code depuis "state" (renvoyé tel quel par Google)
+        // Décodage du state : referral_code + indicateur mobile
         $referralCode = null;
+        $isMobile = false;
         if ($request->has('state')) {
-            $decoded = base64_decode($request->query('state'));
-            if (!empty($decoded)) {
-                $referralCode = $decoded;
+            $decoded = json_decode(base64_decode($request->query('state')), true);
+            if (is_array($decoded)) {
+                $referralCode = $decoded['referral'] ?? null;
+                $isMobile = $decoded['mobile'] ?? false;
             }
         }
 
@@ -91,6 +99,11 @@ class GoogleAuthController extends Controller
         }
 
         $token = $user->createToken('talib_token')->plainTextToken;
+
+        // 🔥 Redirection différente selon mobile ou web
+        if ($isMobile) {
+            return redirect('studmo://auth/callback?token=' . $token);
+        }
 
         return redirect($frontendUrl . '/auth/callback?token=' . $token);
     }
