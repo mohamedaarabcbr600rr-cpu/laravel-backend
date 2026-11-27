@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Events\MessageSent;
 use App\Events\TypingIndicator;
 use App\Events\MessageRead;
+use App\Services\ExpoPushService;
 use Illuminate\Support\Facades\Cache;
 class MessageController extends Controller
 {
@@ -106,11 +107,39 @@ class MessageController extends Controller
 
         // 🔥 Realtime delivery via Laravel Reverb
         // toOthers() excludes the sender's own socket connection.
-        broadcast(new MessageSent($message))->toOthers();
+               broadcast(new MessageSent($message))->toOthers();
+
+        // 📲 Push mobile au destinataire (app fermée / téléphone verrouillé)
+        $conversation = Conversation::find($conversationId);
+        if ($conversation) {
+            $recipientId = (int) $conversation->user_one === (int) $request->user_id
+                ? $conversation->user_two
+                : $conversation->user_one;
+
+            if ($filePath && !$request->filled('content')) {
+                $mime = (string) $fileType;
+                $body = str_starts_with($mime, 'image') ? '📷 Photo'
+                    : (str_starts_with($mime, 'video') ? '🎥 Vidéo'
+                    : (str_starts_with($mime, 'audio') || str_ends_with((string) $filePath, '.m4a') ? '🎤 Message vocal'
+                    : '📎 Fichier'));
+            } else {
+                $body = \Illuminate\Support\Str::limit((string) $request->content, 100);
+            }
+
+            ExpoPushService::sendToUser(
+                (int) $recipientId,
+                $message->user->name ?? 'Nouveau message',
+                $body,
+                [
+                    'type' => 'message',
+                    'conversation_id' => (int) $conversationId,
+                    'sender_id' => (int) $request->user_id,
+                ]
+            );
+        }
 
         return response()->json($message, 201);
-    }
-
+}
     /**
      * Get all messages in a conversation
      * Route: GET /api/messages/{id}
