@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Http;
 use App\Http\Controllers\API\StoryController; // أضف هاد الـ use فـ البداية
 
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PushTokenController;
 use App\Http\Controllers\AIStudyController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\API\GroupController;
@@ -277,8 +278,12 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']); // ← FIRST
     Route::get('/notifications', [NotificationController::class, 'index']);
-    Route::put('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
+        Route::put('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
     Route::put('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+
+    // Push notifications (jeton de l'appareil)
+    Route::post('/push-token', [PushTokenController::class, 'store']);
+    Route::delete('/push-token', [PushTokenController::class, 'destroy']);
 });
 
 

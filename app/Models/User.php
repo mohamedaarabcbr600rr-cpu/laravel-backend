@@ -212,6 +212,11 @@ public function sendPasswordResetNotification($token)
 {
     $this->notify(new \App\Notifications\ResetPasswordNotification($token));
 }
+
+public function pushTokens()
+{
+    return $this->hasMany(\App\Models\PushToken::class);
+}
 }
 
 
