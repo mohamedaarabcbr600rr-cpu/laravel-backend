@@ -44,6 +44,7 @@ class GroupMessageSent implements ShouldBroadcast
             'content'                  => $this->message->content,
             'file_path'                => $this->message->file_path,
             'file_type'                => $this->message->file_type,
+            'file_name'                => $this->message->file_name,
             'reply_to_id'              => $this->message->reply_to_id,
             'deleted_for_everyone_at'  => $this->message->deleted_for_everyone_at?->toIso8601String(),
             'created_at'               => $this->message->created_at?->toIso8601String(),

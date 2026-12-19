@@ -9,7 +9,7 @@ class GroupMessage extends Model
     protected $table = 'group_messages';
 
     protected $fillable = [
-        'group_id', 'user_id', 'content', 'file_path', 'file_type',
+               'group_id', 'user_id', 'content', 'file_path', 'file_type', 'file_name',
         'reply_to_id', 'deleted_for_everyone_at',
     ];
 

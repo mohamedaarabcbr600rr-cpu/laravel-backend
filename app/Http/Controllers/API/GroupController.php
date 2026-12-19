@@ -251,11 +251,13 @@ class GroupController extends Controller
 
         $filePath = null;
         $fileType = null;
+        $fileName = null;
 
         if ($request->hasFile('file')) {
             $file = $request->file('file');
             $filePath = $file->store('group-messages', 'public');
             $fileType = $file->getMimeType();
+            $fileName = mb_substr($file->getClientOriginalName(), 0, 255);
         }
 
         $message = GroupMessage::create([
@@ -264,6 +266,7 @@ class GroupController extends Controller
             'content' => $request->content,
             'file_path' => $filePath,
             'file_type' => $fileType,
+            'file_name' => $fileName,
             'reply_to_id' => $request->reply_to_id,
         ]);
 
