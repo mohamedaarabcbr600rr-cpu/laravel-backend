@@ -271,10 +271,11 @@ class GroupController extends Controller
 
         broadcast(new GroupMessageSent($message))->toOthers();
 
-        // 📲 Push mobile aux membres (app fermée), après l'envoi de la réponse
-        dispatch(function () use ($group, $user, $request, $filePath, $fileType) {
-            $this->notifyGroupMembers($group, $user, $request->content, $filePath, $fileType);
-        })->afterResponse();
+                // 📲 Push mobile aux membres (app fermée), après l'envoi de la réponse
+        $content = $request->content;
+        app()->terminating(function () use ($group, $user, $content, $filePath, $fileType) {
+            $this->notifyGroupMembers($group, $user, $content, $filePath, $fileType);
+        });
 
         return response()->json($message, 201);
     }
