@@ -154,15 +154,17 @@ public function like(Request $request, $id)
             return response()->json(['status' => 'unliked']);
         }
         // Changer de réaction
-        $existing->update(['reaction_type' => $request->reaction_type]);
+               $existing->update(['reaction_type' => $request->reaction_type]);
+        $this->notifyCommentLike($user, $comment, $request->reaction_type);
         return response()->json(['status' => 'updated', 'reaction_type' => $request->reaction_type]);
     }
 
-    CommentLike::create([
+        CommentLike::create([
         'user_id' => $user->id,
         'comment_id' => $id,
         'reaction_type' => $request->reaction_type ?? 'like',
     ]);
+    $this->notifyCommentLike($user, $comment, $request->reaction_type ?? 'like');
 
     return response()->json(['status' => 'liked', 'reaction_type' => $request->reaction_type ?? 'like']);
 }
@@ -187,11 +189,46 @@ public function reply(Request $request, $id)
         'content' => $request->content,
     ]);
 
-    $reply->load('user:id,name,profile_pic,referral_count');
+        $reply->load('user:id,name,profile_pic,referral_count');
+
+    // 🔔 Notifier l'auteur du commentaire (sauf si c'est soi-même)
+    if ($comment->user && $comment->user_id !== $user->id) {
+        $comment->user->notify(new AppNotification([
+            'type' => 'comment_reply',
+            'actor_id' => $user->id,
+            'actor_name' => $user->name,
+            'actor_avatar' => $user->profile_pic
+                ? asset('storage/' . str_replace('storage/', '', $user->profile_pic))
+                : null,
+            'experience_id' => $comment->experience_id,
+            'comment_id' => $reply->id,
+            'post_title' => 'Publication',
+            'message' => '↩️ a répondu à votre commentaire',
+            'comment_preview' => substr($request->content, 0, 100),
+        ]));
+    }
 
     return response()->json([
         'status' => 'replied',
         'comment' => $reply
     ], 201);
+}
+private function notifyCommentLike($user, $comment, $reactionType)
+{
+    if (!$comment->user || $comment->user_id === $user->id) return;
+
+    $comment->user->notify(new AppNotification([
+        'type' => 'comment_like',
+        'actor_id' => $user->id,
+        'actor_name' => $user->name,
+        'actor_avatar' => $user->profile_pic
+            ? asset('storage/' . str_replace('storage/', '', $user->profile_pic))
+            : null,
+        'experience_id' => $comment->experience_id,
+        'comment_id' => $comment->id,
+        'post_title' => 'Publication',
+        'message' => '👍 a réagi à votre commentaire',
+        'reaction_type' => $reactionType,
+    ]));
 }
 }

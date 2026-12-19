@@ -87,8 +87,25 @@ class AppNotification extends Notification
                     : '💬 a commenté votre publication';
                 break;
 
-            case 'follow':
+                        case 'follow':
                 $body = '👤 a commencé à vous suivre';
+                break;
+
+            case 'comment_reply':
+                $preview = Str::limit($this->data['comment_preview'] ?? '', 80);
+                $body = $preview !== ''
+                    ? "↩️ a répondu : {$preview}"
+                    : '↩️ a répondu à votre commentaire';
+                break;
+
+            case 'comment_like':
+                // Anti-spam : 1 push max / 10 min par acteur et commentaire
+                $key = "push:clike:{$this->data['actor_id']}:{$this->data['comment_id']}:{$notifiable->id}";
+                if (!Cache::add($key, 1, now()->addMinutes(10))) {
+                    return null;
+                }
+                $emoji = $emojis[$this->data['reaction_type'] ?? 'like'] ?? '👍';
+                $body = "{$emoji} a réagi à votre commentaire";
                 break;
 
             default:
