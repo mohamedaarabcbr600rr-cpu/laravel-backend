@@ -472,6 +472,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/groups/{id}/leave', [GroupController::class, 'leave']);
     Route::delete('/groups/{id}', [GroupController::class, 'destroy']);
     Route::get('/groups/{id}/messages', [GroupController::class, 'getMessages']);
+    Route::post('/groups/{id}/viewing', [GroupController::class, 'viewing']);
     Route::post('/groups/{id}/messages', [GroupController::class, 'sendMessage']);
     Route::delete('/group-messages/{messageId}', [GroupController::class, 'deleteMessage']);
     Route::get('/groups/{id}/members', [GroupController::class, 'members']);

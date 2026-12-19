@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Events\GroupMessageSent;
+use App\Services\ExpoPushService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class GroupController extends Controller
 {
@@ -68,7 +71,7 @@ class GroupController extends Controller
     /**
      * Groups the current user has joined
      */
-public function myGroups(Request $request)
+    public function myGroups(Request $request)
     {
         $user = $request->user();
 
@@ -136,7 +139,7 @@ public function myGroups(Request $request)
         return response()->json(['success' => true]);
     }
 
-   /**
+    /**
      * List members of a group (for avatar stack in header)
      */
     public function members(Request $request, $id)
@@ -153,7 +156,7 @@ public function myGroups(Request $request)
         return response()->json($members);
     }
 
-   /**
+    /**
      * Join a group via its invite link/token
      */
     public function joinByToken(Request $request, $token)
@@ -208,11 +211,30 @@ public function myGroups(Request $request)
 
         return response()->json($messages);
     }
-    
+
+    /**
+     * Signal "je consulte ce groupe" (heartbeat envoyé par l'app tant que l'écran est ouvert).
+     * Les membres qui consultent le groupe ne reçoivent pas de notification push.
+     * Route: POST /api/groups/{id}/viewing
+     */
+    public function viewing(Request $request, $id)
+    {
+        $user = $request->user();
+        $key = "group_viewing:{$id}:{$user->id}";
+
+        if ($request->boolean('viewing', true)) {
+            Cache::put($key, true, now()->addSeconds(45));
+        } else {
+            Cache::forget($key);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
     /**
      * Send a message in a group (members only)
      */
-public function sendMessage(Request $request, $id)
+    public function sendMessage(Request $request, $id)
     {
         $request->validate([
             'content' => 'nullable|string',
@@ -249,7 +271,58 @@ public function sendMessage(Request $request, $id)
 
         broadcast(new GroupMessageSent($message))->toOthers();
 
+        // 📲 Push mobile aux membres (app fermée), après l'envoi de la réponse
+        dispatch(function () use ($group, $user, $request, $filePath, $fileType) {
+            $this->notifyGroupMembers($group, $user, $request->content, $filePath, $fileType);
+        })->afterResponse();
+
         return response()->json($message, 201);
+    }
+
+    /**
+     * Envoie une notification push à tous les membres, sauf l'expéditeur
+     * et ceux qui consultent déjà la conversation.
+     */
+    private function notifyGroupMembers(Group $group, $sender, $content, $filePath, $fileType): void
+    {
+        try {
+            $content = trim((string) $content);
+
+            if ($content === '🎤' || ($filePath && $content === '' && str_starts_with((string) $fileType, 'audio'))) {
+                $body = '🎤 Message vocal';
+            } elseif ($filePath && $content === '') {
+                $mime = (string) $fileType;
+                $body = str_starts_with($mime, 'image') ? '📷 Photo'
+                    : (str_starts_with($mime, 'video') ? '🎥 Vidéo' : '📎 Fichier');
+            } else {
+                $body = Str::limit($content, 100);
+            }
+
+            $body = ($sender->name ?? 'Membre') . ' : ' . $body;
+
+            $memberIds = $group->users()
+                ->where('users.id', '!=', $sender->id)
+                ->pluck('users.id');
+
+            foreach ($memberIds as $memberId) {
+                if (Cache::has("group_viewing:{$group->id}:{$memberId}")) {
+                    continue;
+                }
+
+                ExpoPushService::sendToUser(
+                    (int) $memberId,
+                    $group->name,
+                    $body,
+                    [
+                        'type' => 'group_message',
+                        'group_id' => (int) $group->id,
+                        'sender_id' => (int) $sender->id,
+                    ]
+                );
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('Group push failed: ' . $e->getMessage());
+        }
     }
 
     /**
