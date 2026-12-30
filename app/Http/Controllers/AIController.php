@@ -145,7 +145,7 @@ FORMAT:
 3. Conclusion
 
 TEXT:
-" . substr($text, 0, 8000);
+" . $this->sampleText($text);
                     $summary = $ai->ask($prompt);
 
                 // 3️⃣ Si texte vide (PDF scanné/images) → OpenRouter Vision d'abord, Gemini en fallback
@@ -203,7 +203,7 @@ FORMAT:
 3. Conclusion
 
 TEXT:
-" . substr($text, 0, 8000);
+" . $this->sampleText($text);
 
             $summary = $ai->ask($prompt);
             return response()->json([
@@ -268,7 +268,7 @@ FORMAT EXACTLY:
 }
 
 TEXT:
-" . mb_substr($text, 0, 8000, 'UTF-8');
+" . $this->sampleText($text);
                     $response = $ai->ask($prompt);
 
                 // 3️⃣ Si PDF scanné/images → OpenRouter Vision d'abord, Gemini en fallback
@@ -333,7 +333,7 @@ FORMAT EXACTLY:
 }
 
 TEXT:
-" . substr($text, 0, 8000);
+" . $this->sampleText($text);
                 $response = $ai->ask($prompt);
             }
 
@@ -363,8 +363,7 @@ TEXT:
            \Log::error('QCM error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'error' => 'Erreur lors de la génération du QCM',
-                'debug' => preg_replace('/key=[^&\s]+/', 'key=***', $e->getMessage())
+                'error' => 'Erreur lors de la génération du QCM'
             ], 500);
         }
     }
@@ -550,6 +549,19 @@ Give:
         }
 
         throw new \Exception("Format non supporté");
+    }
+
+        private function sampleText($text)
+    {
+        $len = mb_strlen($text, 'UTF-8');
+        if ($len <= 8000) return $text;
+
+        $step = intdiv($len - 1000, 7);
+        $parts = [];
+        for ($i = 0; $i < 8; $i++) {
+            $parts[] = mb_substr($text, $i * $step, 1000, 'UTF-8');
+        }
+        return implode("\n[...]\n", $parts);
     }
 
     /**
