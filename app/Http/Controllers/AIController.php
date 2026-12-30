@@ -268,7 +268,7 @@ FORMAT EXACTLY:
 }
 
 TEXT:
-" . substr($text, 0, 8000);
+" . mb_substr($text, 0, 8000, 'UTF-8');
                     $response = $ai->ask($prompt);
 
                 // 3️⃣ Si PDF scanné/images → OpenRouter Vision d'abord, Gemini en fallback
@@ -360,8 +360,12 @@ TEXT:
             ], 200, [], JSON_UNESCAPED_UNICODE);
 
         } catch (\Exception $e) {
-            \Log::error('QCM error: ' . $e->getMessage());
-            return response()->json(['success' => false, 'error' => 'Erreur lors de la génération du QCM'], 500);
+           \Log::error('QCM error: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'error' => 'Erreur lors de la génération du QCM',
+                'debug' => preg_replace('/key=[^&\s]+/', 'key=***', $e->getMessage())
+            ], 500);
         }
     }
 
